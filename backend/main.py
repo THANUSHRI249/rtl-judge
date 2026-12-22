@@ -1,33 +1,8 @@
 from fastapi import FastAPI, HTTPException
+from db import get_connection, init_db
 
 app = FastAPI()
-
-PROBLEMS = [
-    {
-        "id": 1,
-        "title": "Half Adder",
-        "difficulty": "Easy",
-        "description": "Design a half adder with inputs a, b and outputs sum and carry.",
-    },
-    {
-        "id": 2,
-        "title": "2-to-1 Multiplexer",
-        "difficulty": "Easy",
-        "description": "Output a when sel is 0, and b when sel is 1.",
-    },
-    {
-        "id": 3,
-        "title": "D Flip-Flop",
-        "difficulty": "Easy",
-        "description": "Store input d on the rising edge of clk, with a synchronous reset.",
-    },
-    {
-        "id": 4,
-        "title": "4-bit Counter",
-        "difficulty": "Medium",
-        "description": "Count up on every rising clock edge and wrap around after 15.",
-    },
-]
+init_db()
 
 
 @app.get("/hello")
@@ -37,12 +12,19 @@ def hello():
 
 @app.get("/problems")
 def list_problems():
-    return PROBLEMS
+    conn = get_connection()
+    rows = conn.execute("SELECT * FROM problems").fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
 
 
 @app.get("/problems/{problem_id}")
 def get_problem(problem_id: int):
-    for problem in PROBLEMS:
-        if problem["id"] == problem_id:
-            return problem
-    raise HTTPException(status_code=404, detail="Problem not found")
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT * FROM problems WHERE id = ?", (problem_id,)
+    ).fetchone()
+    conn.close()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Problem not found")
+    return dict(row)
